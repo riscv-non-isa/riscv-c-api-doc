@@ -293,6 +293,8 @@ register/vector register if `F` extension/vector extension is enabled.  If F or
 V CSRs may be modified by an interrupt function, they must be saved by the
 compiler.
 
+Interrupt handlers must be functions that take no arguments and return `void`.
+
 The interrupt attribute can have optional parameters to specify the mode. The
 possible values are `supervisor`, `machine`, `rnmi` (`Smrnmi` extension),
 `preemptible` (`Smnip`/`Ssnip` extensions), `push-pop` (`Smip`/`Ssip`
@@ -301,11 +303,13 @@ no parameters are specified.
 
 The `machine` and `supervisor` modes, when used alone, will use `mret` or `sret`
 instructions respectively to return from the handler, rather than the default
-return instruction.
+return instruction. When these modes are used in combination with other modes,
+they choose the respective machine- or supervisor-specific versions of any of
+the modes below, if applicable.
 
 The `rnmi` mode (resumable non-maskable interrupt) can be used only with the
-`Smrnmi` extension, and this kind of handler will use the `Smrnmi` `mnret`
-instruction to return.
+`Smrnmi` extension, and the handler will use the `mnret` instruction to return.
+This is not compatible with `machine` or `supervisor` modes.
 
 In some cases, multiple parameters can be given as arguments to `interrupt`.
 Specifically, `preemptible` can be combined with `push-pop` and both with either
@@ -324,6 +328,9 @@ depending on whether it is combined with `machine` (the default) or
 GPR values onto the stack before the handler is executed, and will use the
 `mipopret` (or `sipopret` respectively) instruction to return from the handler
 so the hardware knows it needs to pop these GPRs from the stack.
+
+Vendor-specific modes should be prefixed with an identifying vendor prefix, and
+can have their own compatibility and availability rules.
 
 The compiler should raise an error if a function declares incompatible,
 unavailable (e.g. `rnmi` mode is only available with the `Smrnmi` extension) or
