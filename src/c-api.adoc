@@ -284,7 +284,7 @@ This attribute is incompatible with the `interrupt` attribute.
 NOTE: Be aware that compilers might have further restrictions on naked
 functions. Please consult your compiler's manual for more information.
 
-=== `+__attribute__((interrupt))+`, `+__attribute__((interrupt("supervisor")))+`, `+__attribute__((interrupt("machine")))+`, `+__attribute__((interrupt("rnmi")))+`
+=== `+__attribute__((interrupt))+`, `+__attribute__((interrupt("supervisor")))+`, `+__attribute__((interrupt("machine")))+`, `+__attribute__((interrupt("rnmi")))+`, `+__attribute__((interrupt("preemptible")))+`, `+__attribute__((interrupt("push-pop")))+`
 
 The interrupt attribute specifies that a function is an interrupt handler.
 The compiler will save/restore all used registers in the prologue/epilogue
@@ -293,17 +293,42 @@ register/vector register if `F` extension/vector extension is enabled.  If F or
 V CSRs may be modified by an interrupt function, they must be saved by the
 compiler.
 
-The interrupt attribute can have optional parameters to specify the mode.
-The possible values are `supervisor`, `machine`, `rnmi` (`Smrnmi` extension) or
-vendor-specific values.
-The default value `machine` is used, if the mode is not specified.
+The interrupt attribute can have optional parameters to specify the mode. The
+possible values are `supervisor`, `machine`, `rnmi` (`Smrnmi` extension),
+`preemptible` (`Smnip`/`Ssnip` extensions), `push-pop` (`Smip`/`Ssip`
+extensions) or vendor-specific values. The default value `machine` is used, if
+no parameters are specified.
 
-The `rnmi` mode (resumable non-maskable interrupt) can be used only with
-the `Smrnmi` extension.
+The `machine` and `supervisor` modes, when used alone, will use `mret` or `sret`
+instructions respectively to return from the handler, rather than the default
+return instruction.
+
+The `rnmi` mode (resumable non-maskable interrupt) can be used only with the
+`Smrnmi` extension, and this kind of handler will use the `Smrnmi` `mnret`
+instruction to return.
+
+In some cases, multiple parameters can be given as arguments to `interrupt`.
+Specifically, `preemptible` can be combined with `push-pop` and both with either
+`machine` or `supervisor`. If `machine` or `supervisor` is omitted from the
+parameters for these modes, then `machine` is assumed. When multiple parameters
+are given, there is no requirement on how they are ordered.
+
+The `preemptible` mode can only be used with either the `Smnip` or
+`Ssnip` extension depending on whether it is combined `machine` (the default) or
+`supervisor`. This will save `mepc` (or `sepc`, respectively) and `mistatus` (or
+`sistatus`) before re-enabling interrupts for the handler body.
+
+The `push-pop` mode can only be used with either the `Smip` or `Ssip` extension
+depending on whether it is combined with `machine` (the default) or
+`supervisor`. This will generate code that assumes the hardware has pushed some
+GPR values onto the stack before the handler is executed, and will use the
+`mipopret` (or `sipopret` respectively) instruction to return from the handler
+so the hardware knows it needs to pop these GPRs from the stack.
 
 The compiler should raise an error if a function declares incompatible,
 unavailable (e.g. `rnmi` mode is only available with the `Smrnmi` extension) or
-undefined modes.
+undefined modes. The compiler may raise a warning if a parameter is given
+multiple times.
 
 This attribute is incompatible with the `naked` attribute.
 
